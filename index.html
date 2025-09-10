@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>แผนที่ผังเมืองกรุงเทพฯ และข้อมูลคอนโดมิเนียม</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        #map {
+            width: 100%;
+            height: 100vh;
+        }
+        
+        .sidebar {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            width: 320px;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 1000;
+            padding: 20px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        
+        h2 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 20px;
+            border-bottom: 2px solid #4CAF50;
+            padding-bottom: 10px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+            cursor: pointer;
+            padding: 5px;
+            border-radius: 5px;
+            transition: background 0.3s;
+        }
+        
+        .legend-item:hover {
+            background: rgba(0,0,0,0.05);
+        }
+        
+        .legend-color {
+            width: 30px;
+            height: 30px;
+            margin-right: 10px;
+            border: 2px solid #fff;
+            border-radius: 5px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .stat-card {
+            background: #f5f5f5;
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #4CAF50;
+        }
+        
+        .stat-label {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+        
+        .filter-section {
+            margin-top: 20px;
+        }
+        
+        .filter-select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        
+        .custom-popup {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .popup-header {
+            font-weight: bold;
+            font-size: 16px;
+            margin-bottom: 10px;
+            color: #333;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 5px;
+        }
+        
+        .popup-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+        
+        .popup-label {
+            color: #666;
+        }
+        
+        .popup-value {
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .yield-badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-top: 8px;
+            color: white;
+        }
+        
+        .yield-high {
+            background: #4CAF50;
+        }
+        
+        .yield-medium {
+            background: #FF9800;
+        }
+        
+        .yield-low {
+            background: #f44336;
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    
+    <div class="sidebar">
+        <h2>🏙️ ผังเมืองกรุงเทพมหานคร</h2>
+        
+        <div class="legend">
+            <h3 style="font-size: 16px; margin-bottom: 10px;">สีผังเมือง</h3>
+            <div class="legend-item" onclick="highlightZone('residential-low')">
+                <div class="legend-color" style="background-color: #FFFF00;"></div>
+                <div>
+                    <div>ที่อยู่อาศัยความหนาแน่นต่ำ</div>
+                    <div style="font-size: 11px; color: #888;">บ้านเดี่ยว, ทาวน์เฮาส์</div>
+                </div>
+            </div>
+            <div class="legend-item" onclick="highlightZone('residential-medium')">
+                <div class="legend-color" style="background-color: #FFA500;"></div>
+                <div>
+                    <div>ที่อยู่อาศัยความหนาแน่นกลาง</div>
+                    <div style="font-size: 11px; color: #888;">คอนโดระดับกลาง</div>
+                </div>
+            </div>
+            <div class="legend-item" onclick="highlightZone('residential-high')">
+                <div class="legend-color" style="background-color: #8B4513;"></div>
+                <div>
+                    <div>ที่อยู่อาศัยความหนาแน่นสูง</div>
+                    <div style="font-size: 11px; color: #888;">อาคารสูง</div>
+                </div>
+            </div>
+            <div class="legend-item" onclick="highlightZone('commercial')">
+                <div class="legend-color" style="background-color: #FF0000;"></div>
+                <div>
+                    <div>พื้นที่พาณิชยกรรม</div>
+                    <div style="font-size: 11px; color: #888;">ศูนย์การค้า, ธุรกิจ</div>
+                </div>
+            </div>
+            <div class="legend-item" onclick="highlightZone('green')">
+                <div class="legend-color" style="background-color: #90EE90;"></div>
+                <div>
+                    <div>พื้นที่สีเขียว</div>
+                    <div style="font-size: 11px; color: #888;">สวนสาธารณะ</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-value" id="totalCondos">15</div>
+                <div class="stat-label">โครงการทั้งหมด</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="avgYield">6.0%</div>
+                <div class="stat-label">Yield เฉลี่ย</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="avgPrice">5.4M</div>
+                <div class="stat-label">ราคาเฉลี่ย</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">92%</div>
+                <div class="stat-label">อัตราเข้าพัก</div>
+            </div>
+        </div>
+        
+        <div class="filter-section">
+            <h3 style="font-size: 14px; margin-bottom: 8px;">กรองตามย่าน</h3>
+            <select class="filter-select" id="districtFilter">
+                <option value="all">แสดงทั้งหมด</option>
+                <option value="sukhumvit">สุขุมวิท</option>
+                <option value="sathorn">สาทร-สีลม</option>
+                <option value="ratchada">รัชดาภิเษก</option>
+                <option value="riverside">ริมแม่น้ำ</option>
+            </select>
+        </div>
+    </div>
+    
+    <!-- Leaflet JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+    
+    <script>
+        // Initialize the map
+        const map = L.map('map').setView([13.7563, 100.5018], 12);
+        
+        // Add OpenStreetMap tiles
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors',
+            maxZoom: 18
+        }).addTo(map);
+        
+        // Zone data
+        const zones = [
+            {
+                type: 'residential-high',
+                name: 'โซนสุขุมวิทตอนต้น (อโศก-นานา)',
+                coords: [[13.7380, 100.5480], [13.7380, 100.5680], [13.7480, 100.5680], [13.7480, 100.5480]],
+                color: '#8B4513',
+                info: 'FAR 8:1, สูงสุด 120 เมตร'
+            },
+            {
+                type: 'commercial',
+                name: 'ย่านธุรกิจสาทร-สีลม',
+                coords: [[13.7180, 100.5150], [13.7180, 100.5350], [13.7280, 100.5350], [13.7280, 100.5150]],
+                color: '#FF0000',
+                info: 'FAR 10:1, ไม่จำกัดความสูง'
+            },
+            {
+                type: 'residential-medium',
+                name: 'โซนสุขุมวิท 71-101',
+                coords: [[13.7200, 100.5850], [13.7200, 100.6050], [13.7400, 100.6050], [13.7400, 100.5850]],
+                color: '#FFA500',
+                info: 'FAR 5:1, สูงสุด 60 เมตร'
+            },
+            {
+                type: 'green',
+                name: 'สวนลุมพินี',
+                coords: [[13.7298, 100.5413], [13.7298, 100.5483], [13.7378, 100.5483], [13.7378, 100.5413]],
+                color: '#90EE90',
+                info: 'พื้นที่สีเขียวและนันทนาการ'
+            },
+            {
+                type: 'residential-low',
+                name: 'ย่านลาดพร้าว-วังทองหลาง',
+                coords: [[13.7800, 100.5900], [13.7800, 100.6100], [13.8000, 100.6100], [13.8000, 100.5900]],
+                color: '#FFFF00',
+                info: 'FAR 3:1, สูงสุด 23 เมตร'
+            },
+            {
+                type: 'commercial',
+                name: 'ย่านธุรกิจอโศก',
+                coords: [[13.7365, 100.5595], [13.7365, 100.5645], [13.7415, 100.5645], [13.7415, 100.5595]],
+                color: '#FF0000',
+                info: 'FAR 10:1, ศูนย์ธุรกิจ'
+            },
+            {
+                type: 'residential-high',
+                name: 'โซนทองหล่อ-เอกมัย',
+                coords: [[13.7250, 100.5750], [13.7250, 100.5900], [13.7380, 100.5900], [13.7380, 100.5750]],
+                color: '#8B4513',
+                info: 'FAR 7:1, สูงสุด 100 เมตร'
+            }
+        ];
+        
+        // Condo data
+        const condos = [
+            {name: 'The Monument Thonglor', lat: 13.7320, lng: 100.5810, price: 8500000, yield: 6.2, district: 'sukhumvit'},
+            {name: 'Ashton Asoke', lat: 13.7410, lng: 100.5615, price: 12000000, yield: 5.5, district: 'sukhumvit'},
+            {name: 'The Lofts Asoke', lat: 13.7400, lng: 100.5600, price: 6500000, yield: 5.8, district: 'sukhumvit'},
+            {name: 'Rhythm Sathorn', lat: 13.7200, lng: 100.5300, price: 4200000, yield: 6.5, district: 'sathorn'},
+            {name: 'The Room Sathorn', lat: 13.7180, lng: 100.5250, price: 3800000, yield: 6.8, district: 'sathorn'},
+            {name: 'Life Ratchadapisek', lat: 13.7560, lng: 100.5690, price: 2800000, yield: 7.2, district: 'ratchada'},
+            {name: 'Magnolias Waterfront', lat: 13.7050, lng: 100.4950, price: 25000000, yield: 4.5, district: 'riverside'},
+            {name: 'The Base Park West', lat: 13.7310, lng: 100.5790, price: 3200000, yield: 6.0, district: 'sukhumvit'},
+            {name: 'Ideo Q Chula', lat: 13.7320, lng: 100.5350, price: 5500000, yield: 5.5, district: 'sathorn'},
+            {name: 'Oka Haus', lat: 13.7380, lng: 100.5820, price: 7800000, yield: 5.2, district: 'sukhumvit'},
+            {name: 'Quinn Condo', lat: 13.7460, lng: 100.5830, price: 3500000, yield: 6.3, district: 'sukhumvit'},
+            {name: 'The River', lat: 13.6980, lng: 100.4920, price: 15000000, yield: 4.8, district: 'riverside'},
+            {name: 'TELA Thonglor', lat: 13.7330, lng: 100.5850, price: 6800000, yield: 5.3, district: 'sukhumvit'},
+            {name: 'Chapter Chula', lat: 13.7280, lng: 100.5320, price: 3900000, yield: 6.1, district: 'sathorn'},
+            {name: 'XT Huai Khwang', lat: 13.7750, lng: 100.5730, price: 2200000, yield: 7.8, district: 'ratchada'}
+        ];
+        
+        // Create layer groups
+        const zoneLayer = L.layerGroup().addTo(map);
+        const condoLayer = L.layerGroup().addTo(map);
+        
+        // Add zones to map
+        const zonePolygons = {};
+        zones.forEach(zone => {
+            const polygon = L.polygon(zone.coords, {
+                color: 'white',
+                weight: 2,
+                fillColor: zone.color,
+                fillOpacity: 0.4
+            });
+            
+            polygon.bindPopup(`
+                <div class="custom-popup">
+                    <div class="popup-header">${zone.name}</div>
+                    <div class="popup-row">
+                        <span class="popup-label">ประเภท:</span>
+                        <span class="popup-value">${zone.type}</span>
+                    </div>
+                    <div class="popup-row">
+                        <span class="popup-label">ข้อกำหนด:</span>
+                        <span class="popup-value">${zone.info}</span>
+                    </div>
+                </div>
+            `);
+            
+            polygon.addTo(zoneLayer);
+            zonePolygons[zone.type] = polygon;
+        });
+        
+        // Function to add condos
+        function addCondos(filter = 'all') {
+            condoLayer.clearLayers();
+            
+            const filteredCondos = filter === 'all' 
+                ? condos 
+                : condos.filter(c => c.district === filter);
+            
+            filteredCondos.forEach(condo => {
+                const marker = L.marker([condo.lat, condo.lng]);
+                
+                let yieldClass = 'yield-low';
+                if (condo.yield >= 7) yieldClass = 'yield-high';
+                else if (condo.yield >= 6) yieldClass = 'yield-medium';
+                
+                marker.bindPopup(`
+                    <div class="custom-popup">
+                        <div class="popup-header">${condo.name}</div>
+                        <div class="popup-row">
+                            <span class="popup-label">ราคาเฉลี่ย:</span>
+                            <span class="popup-value">฿${condo.price.toLocaleString()}</span>
+                        </div>
+                        <div class="popup-row">
+                            <span class="popup-label">ผลตอบแทน:</span>
+                            <span class="popup-value">${condo.yield}%</span>
+                        </div>
+                        <span class="yield-badge ${yieldClass}">
+                            ${yieldClass === 'yield-high' ? 'ผลตอบแทนสูง' : 
+                              yieldClass === 'yield-medium' ? 'ผลตอบแทนกลาง' : 'ผลตอบแทนต่ำ'}
+                        </span>
+                    </div>
+                `);
+                
+                marker.addTo(condoLayer);
+            });
+            
+            // Update statistics
+            const avgYield = filteredCondos.reduce((sum, c) => sum + c.yield, 0) / filteredCondos.length;
+            const avgPrice = filteredCondos.reduce((sum, c) => sum + c.price, 0) / filteredCondos.length;
+            
+            document.getElementById('totalCondos').textContent = filteredCondos.length;
+            document.getElementById('avgYield').textContent = avgYield.toFixed(1) + '%';
+            document.getElementById('avgPrice').textContent = (avgPrice / 1000000).toFixed(1) + 'M';
+        }
+        
+        // Add condos initially
+        addCondos();
+        
+        // District filter
+        document.getElementById('districtFilter').addEventListener('change', function(e) {
+            addCondos(e.target.value);
+        });
+        
+        // Highlight zone function
+        window.highlightZone = function(type) {
+            // Reset all zones
+            zones.forEach(zone => {
+                if (zonePolygons[zone.type]) {
+                    zonePolygons[zone.type].setStyle({
+                        fillOpacity: 0.4,
+                        weight: 2
+                    });
+                }
+            });
+            
+            // Highlight selected zones
+            zones.filter(z => z.type === type).forEach(zone => {
+                if (zonePolygons[zone.type]) {
+                    zonePolygons[zone.type].setStyle({
+                        fillOpacity: 0.7,
+                        weight: 4
+                    });
+                }
+            });
+        };
+        
+        // Add scale control
+        L.control.scale({
+            position: 'bottomright'
+        }).addTo(map);
+    </script>
+</body>
+</html>
